@@ -1,4 +1,5 @@
 import pathlib
+from collections import Counter
 
 WAYPOINTS = "roygbv"
 
@@ -6,7 +7,7 @@ def compute_map(waypoints: str) -> dict[str, dict[str, int]]:
     """
     Computes the weights map to move from a node to the other.
     
-    Time Complexity: O(N)
+    Time Complexity: O(N^2)
     """
     directions = {}
     for start_i, start_c in enumerate(waypoints):
@@ -31,6 +32,11 @@ def furthest_distance_directions(waypoints: str, directions: dict[str, dict[str,
     for curr_pos in waypoints:
         furthest_map[curr_pos] = sorted(waypoints, key=lambda dest_pos: directions[curr_pos][dest_pos], reverse=True)  # O(NlogN)
     return furthest_map
+
+def furthest_distance_directions_with_cost(waypoints: str, directions: dict[str, dict[str, int]] | None = None):
+    furthest_map = furthest_distance_directions(waypoints, directions)
+
+    return  {k: [(p, len(waypoints)-i) for i, p in enumerate(path)] for k, path in furthest_map.items()}
 
 # https://adventofcode.com/2026/day/2
 # input = pathlib.Path("example1.txt").read_text().strip()
@@ -85,7 +91,29 @@ def part2(program: str):
     furthest_distance_program = "".join(program_list)
     return sum(part1(furthest_distance_program))
 
+def part2_opt(program: str):
+    """
+    Reorder given program to highest cost path
+
+    Time Complexity: O(N)
+    len(waypoints) << len(program) --> we can consider functions on waypoints to be O(1)
+    """
+    directions = compute_map(WAYPOINTS)
+    furthest_dir = furthest_distance_directions_with_cost(WAYPOINTS, directions)
+    curr_pos = "r"
+    program_counts = Counter(c for c in program if c in WAYPOINTS)  # O(N)
+    while program_counts:
+        for node, cost in furthest_dir[curr_pos]:
+            if node in program_counts:
+                if program_counts[node] > 1:
+                    program_counts[node] -= 1
+                else:
+                    program_counts.pop(node)
+                yield cost
+                curr_pos = node
+                break
+
 
 # result = sum(part1(input))
-result = part2(input)
+result = sum(part2_opt(input))
 print(result)
