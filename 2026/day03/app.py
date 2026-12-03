@@ -20,25 +20,25 @@ class Node:
     def __repr__(self) -> str:
         return f"Node({self.x},{self.y})"
 
-    def distance(self, node: Node):
+    def x_distance(self, node: Node):
         if self.x == node.x:
-            return abs(self.y-node.y)
-        if self.y == node.y:
-            return abs(self.x-node.x)
-        raise ValueError("To compute distance nodes should be on the same line or column")
+            return 0
+        return abs(self.x - node.x)
 
-    def check_is_square_top_left(self, top_right_candidate: int):
-        top_right_node = self.map_id[top_right_candidate, self.y]
-        distance = self.distance(top_right_node)
-        bottom_left_node = self.map_id.get((self.x, self.y+distance))
-        bottom_right_node = self.map_id.get((self.x+distance, self.y+distance))
+    def check_is_square_top_left(self, top_right_candidate: int, rotation: int = 0):
+        top_right_node = self.map_id.get((top_right_candidate, self.y - rotation))
+        if not top_right_node:
+            return False
+        distance = self.x_distance(top_right_node)
+        bottom_left_node = self.map_id.get((self.x + rotation, self.y+distance))
+        bottom_right_node = self.map_id.get((self.x+distance+rotation, self.y+distance-rotation))
         return bool(bottom_left_node) and bool(bottom_right_node)
 
 class NodesMap:
     max_x: int
     max_y: int
     nodes_y_x: dict[int, dict[int, Node]]
-    nodes_iterator_list: list[list[int]]
+    nodes_horizontal_iterator_list: list[list[int]]
 
     def __init__(self, raw_map: list[str]) -> None:
         if not raw_map:
@@ -46,12 +46,12 @@ class NodesMap:
         self.max_y = len(raw_map)
         self.max_x = len(raw_map[0])
         self.nodes_y_x = defaultdict(dict)
-        self.nodes_iterator_list = []
+        self.nodes_horizontal_iterator_list = []
         for y, row in enumerate(raw_map):
-            self.nodes_iterator_list.append([])
+            self.nodes_horizontal_iterator_list.append([])
             for x, raw_node in enumerate(row):
                 if raw_node == NODE:
-                    self.nodes_iterator_list[-1].append(x)
+                    self.nodes_horizontal_iterator_list[-1].append(x)
                     self.nodes_y_x[y][x] = Node(x, y, self)
 
     def __str__(self) -> str:
@@ -80,13 +80,36 @@ class NodesMap:
         # Iterate over the nodes in order by lines left to right
         # Check squares counting the first node as the top left vertex -> avoids counting the same square multiple times
         # In the loops we skip the last elements as they cannot be the top left of any square
-        for y, row_list in enumerate(self.nodes_iterator_list[:-1]):
+        for y, row_list in enumerate(self.nodes_horizontal_iterator_list[:-1]):
             for i, x in enumerate(row_list[:-1]):
                 curr_top_left = self.nodes_y_x[y][x]
+
                 for candidate in row_list[i+1:]:
                     if curr_top_left.check_is_square_top_left(candidate):
                         yield 1
 
+    def count_squares_with_skew(self):  # Part 2 AoC
+        # Not happy with this solution, feels pretty slow
+        for y, row_list in enumerate(self.nodes_horizontal_iterator_list[:-1]):
+            print(y, end="\r")
+            for i, x in enumerate(row_list):
+                curr_top_left = self.nodes_y_x[y][x]
+
+                # Check not skewed
+                for candidate in row_list[i+1:]:
+                    if curr_top_left.check_is_square_top_left(candidate):
+                        yield 1
+
+                # Check skewed
+                for candidate in range(x+1, self.max_x):
+                    curr_distance = candidate - x
+                    if y + curr_distance > self.max_y:
+                        break  # For sure bottom left is outside the map
+                    for rotation in range(1, y+1):
+                        if candidate + rotation > self.max_x:
+                            break  # For sure bottom right is outside the map
+                        if curr_top_left.check_is_square_top_left(candidate, rotation):
+                            yield 1
 
 # https://adventofcode.com/2026/day/3
 # input = pathlib.Path("example1.txt").read_text().strip().splitlines()
@@ -94,4 +117,4 @@ input = pathlib.Path("input1.txt").read_text().strip().splitlines()
 
 parsed_map = NodesMap(input)
 print(parsed_map)
-print(sum(parsed_map.count_squares()))
+print(sum(parsed_map.count_squares_with_skew()))
