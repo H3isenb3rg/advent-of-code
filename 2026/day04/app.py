@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import pathlib
-from collections import defaultdict
-
 
 PLACEHOLDER = "?"
 
@@ -30,6 +28,9 @@ class Barcode:
                 self.chars_set.add(c)
 
     def _is_valid_program(self, program: set[tuple[int, str]]):
+        """
+        O(N)
+        """
         encounters = set()
         for p in program:
             if p[0] in encounters:
@@ -61,3 +62,10 @@ def part1():
         print(program_len)
         res += program_len
     print(res)
+
+def part2():
+    raw_input = "".join(get_input())
+    res = Barcode(raw_input).extract_instructions()
+    print(res)
+
+part2()
