@@ -20,7 +20,7 @@ class Operation(ABC):
 
     def compute(self, input_number: int) -> int:
         result = self._compute(input_number)
-        if self.max_digits and result // (10**(self.max_digits-1)) > 0:
+        if self.max_digits and result // (10**(self.max_digits)) > 0:
             return input_number
         return result
 
@@ -42,27 +42,27 @@ class Operation(ABC):
             raw_button = raw_button[:-1]
 
         if raw_button.startswith("*"):
-            return Multiply(raw_button)
+            return Multiply(raw_button, max_digits)
 
         if raw_button.startswith("/"):
-            return Divide(raw_button)
+            return Divide(raw_button, max_digits)
 
         if raw_button == "oct":
-            return Octane(raw_button)
+            return Octane(raw_button, max_digits)
 
         if raw_button == "bksp":
-            return Backspace(raw_button)
+            return Backspace(raw_button, max_digits)
 
         if "->" in raw_button:
-            return Replace(raw_button)
+            return Replace(raw_button, max_digits)
 
-        return Append(raw_button)
+        return Append(raw_button, max_digits)
 
 class Append(Operation):
     number: int
 
-    def __init__(self, raw_button):
-        super().__init__(raw_button)
+    def __init__(self, raw_button, max_digits):
+        super().__init__(raw_button, max_digits)
         self.number = int(raw_button)
 
     def _compute(self, input_number):
@@ -71,8 +71,8 @@ class Append(Operation):
 class Multiply(Operation):
     number: int
 
-    def __init__(self, raw_button):
-        super().__init__(raw_button)
+    def __init__(self, raw_button, max_digits):
+        super().__init__(raw_button, max_digits)
         self.number = int(raw_button[1:])
 
     def _compute(self, input_number):
@@ -81,8 +81,8 @@ class Multiply(Operation):
 class Divide(Operation):
     number: int
 
-    def __init__(self, raw_button):
-        super().__init__(raw_button)
+    def __init__(self, raw_button, max_digits):
+        super().__init__(raw_button, max_digits)
         self.number = int(raw_button[1:])
 
     def _compute(self, input_number):
@@ -92,8 +92,8 @@ class Replace(Operation):
     old: int
     new: int
 
-    def __init__(self, raw_button):
-        super().__init__(raw_button)
+    def __init__(self, raw_button, max_digits):
+        super().__init__(raw_button, max_digits)
         self.old, self.new = raw_button.split("->", 1)
 
     def _compute(self, input_number):
@@ -102,8 +102,8 @@ class Replace(Operation):
 class Octane(Operation):
     past_results: dict[int, int]
 
-    def __init__(self, raw_button):
-        super().__init__(raw_button)
+    def __init__(self, raw_button, max_digits):
+        super().__init__(raw_button, max_digits)
         self.past_results = {}
 
     def _compute(self, input_number):

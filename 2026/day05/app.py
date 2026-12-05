@@ -18,6 +18,14 @@ def part1():
     explorer.explore_numbers_max_presses(0, 3)
     print(sum(explorer.results))
 
+def part2():
+    raw_input = get_input()
+    operations = [Operation.operation_factory(o, 4) for o in raw_input]
+
+    explorer = ResultsExplorer(operations)
+    explorer.explore_numbers(0)
+    print(sum(explorer.results))
+
 class ResultsExplorer:
     operations: set[Operation]
     results = set[int]
@@ -36,7 +44,16 @@ class ResultsExplorer:
             if result != input_number:
                 self.explore_numbers_max_presses(result, total_presses-1)
 
-    def explore_numbers(self):
-        pass
+    def explore_numbers(self, input_number: int):
+        """Same solution as above but recursion is not feasible."""
+        to_explore = {input_number}
+        while to_explore:
+            curr_number = to_explore.pop()
+            for op in self.operations:
+                result = op.compute(curr_number)
+                if result in self.results:
+                    continue  # Number already explored
+                self.results.add(result)
+                to_explore.add(result)
 
-part1()
+part2()
