@@ -1,3 +1,5 @@
+# TODO: Improve. Solution is mostly tailored to the input, could be generalized
+
 from __future__ import annotations
 
 import pathlib
@@ -28,7 +30,7 @@ def part2():
     raw_grid = get_input()
     grid = Grid(raw_grid)
     objective_coord = grid.find_coordinates(2026)
-    pass
+    print(objective_coord)
 
 
 class Node:
@@ -47,6 +49,11 @@ class Node:
 
     def __hash__(self):
         return self._id
+
+    def __eq__(self, value: object) -> bool:
+        if not isinstance(value, Node):
+            raise TypeError("Can compare Node with other Nodes")
+        return self._id == value._id
 
     def __init__(self, _id: int, connections: set[Node] | None = None):
         self._id = _id
@@ -90,6 +97,18 @@ class Node:
                 return c
         raise ValueError("Could not find perpendicular node")
 
+    def explore_perpendicular(self, prev_node: Node, increment_coord: tuple[int, int] | None = None):
+        if len(self.connections) != 4:
+            return
+        next_node = self.next_node_perpendicular(prev_node)
+        if increment_coord and prev_node.coordinates:
+            coord = (self.x + increment_coord[0], self.y + increment_coord[1])
+            if next_node.coordinates and next_node.coordinates != coord:
+                raise ValueError("Unexpected coordinates")
+            next_node.coordinates = coord
+        yield next_node
+        yield from next_node.explore_perpendicular(self, increment_coord)
+
 
 class Grid:
     nodes_dict: dict[int, Node]
@@ -122,15 +141,12 @@ class Grid:
     def find_objective_node_x_dir(self, prev_edge: Node, curr_edge: Node, objective: Node):
         node = next(iter(n for n in curr_edge.connections if len(n.connections) == 4))
         node.coordinates = (curr_edge.x, curr_edge.y+1)
-
-        prev_node = curr_edge
-        while len(node.connections) == 4 and node._id != objective._id:
-            new_node = node.next_node_perpendicular(prev_node)
-            new_node.coordinates = (prev_node.x, prev_node.y+1)
-            prev_node = node
-            node = new_node
-        if node._id == objective._id:
+        if node == objective:
             return node.coordinates
+
+        for next_node in node.explore_perpendicular(curr_edge, (0, 1)):
+            if next_node == objective:
+                return next_node.coordinates
 
         next_edge = curr_edge.next_edge(prev_edge)
         next_edge.coordinates = (curr_edge.x+1, curr_edge.y)
@@ -143,34 +159,36 @@ class Grid:
         # Origin -> Corner from which in one direction I find first 2 (X axis) and the other 1 (Y axis)
 
     def find_origin(self):
+        x_min, y_min = self.min_coordinates()
         for corner in self.corners:
             dir1, dir2 = corner.connections
 
-            path_1 = [dir1]
+            path_1 = [(dir1, 0)]
             dir1_res = self.find_known_coord(corner, dir1, path_1)
-            path_2 = [dir2]
+            path_2 = [(dir2, 0)]
             dir2_res = self.find_known_coord(corner, dir2, path_2)
-            if dir1_res == 2 and dir2_res == 1:  # dir_1=X dir_2=Y
-                corner.coordinates = (COORDINATES[2][0]-len(path_1), COORDINATES[1][1]-len(path_2))
+            if dir1_res == x_min and dir2_res == y_min:  # dir_1=X dir_2=Y
+                x_increment = len(path_1)
+                y_increment = len(path_2)
+                corner.coordinates = (x_min.x-x_increment, y_min.y-y_increment)
                 return corner, dir1, dir2
             elif dir2_res == 2 and dir1_res == 1:  # dir_2=X dir_1=Y
-                corner.coordinates = (COORDINATES[2][0]-len(path_2), COORDINATES[1][1]-len(path_1))
+                corner.coordinates = (x_min.x-len(path_2), y_min.y-len(path_1))
                 return corner, dir2, dir1
         raise ValueError("Could not find origin")
 
-    def find_known_coord(self, prev_edge: Node, curr_edge: Node, path: list[Node]):
+    def find_known_coord(self, prev_edge: Node, curr_edge: Node, path: list[tuple[Node, int]]):
         node = next(iter(n for n in curr_edge.connections if len(n.connections) == 4))
-        prev_node = curr_edge
-        while len(node.connections) == 4 and not node.coordinates:
-            tmp = node
-            node = node.next_node_perpendicular(prev_node)
-            prev_node = tmp
         if node.coordinates:
-            return node._id
+            return node
+        for next_node in node.explore_perpendicular(curr_edge):
+            path[-1] = (path[-1][0], path[-1][1]+1)
+            if next_node.coordinates:
+                return next_node
+
         next_edge = curr_edge.next_edge(prev_edge)
-        path.append(next_edge)
+        path.append((next_edge, 0))
         return self.find_known_coord(curr_edge, next_edge, path)
-        
 
     def find_center(self):
         candidate_corner = next(iter(self.corners))
@@ -227,6 +245,17 @@ class Grid:
         if id not in self.nodes_dict:
             self.nodes_dict[id] = Node(id)
         return self.nodes_dict[id]
+
+    def min_coordinates(self):
+        x_min = min(c[0] for c in COORDINATES.values())
+        y_min = min(c[1] for c in COORDINATES.values())
+        for x_candidate, (x, _) in COORDINATES.items():
+            if x == x_min:
+                yield self[x_candidate]
+
+        for y_candidate, (_, y) in COORDINATES.items():
+            if y == y_min:
+                yield self[y_candidate]
 
 
 part2()
