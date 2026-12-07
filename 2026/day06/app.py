@@ -24,20 +24,26 @@ def part1():
     print(result)
 
 
-def part2(): ...
+def part2():
+    raw_grid = get_input()
+    grid = Grid(raw_grid)
+    objective_coord = grid.find_coordinates(2026)
+    pass
 
 
 class Node:
     _id: int
     connections: set[Node]
     distance_edge: int
-    coordinates: tuple[int, int]
+    coordinates: tuple[int, int] | None
 
     def __repr__(self):
         return f"Node({self})"
 
     def __str__(self):
-        return f"{self._id}-{sorted(n._id for n in self.connections)}"
+        if not self.coordinates:
+            return f"{self._id}(-,-) - {sorted(n._id for n in self.connections)}"
+        return f"{self._id}({self.x},{self.y}) - {sorted(n._id for n in self.connections)}"
 
     def __hash__(self):
         return self._id
@@ -46,6 +52,19 @@ class Node:
         self._id = _id
         self.connections = connections or set()
         self.distance_edge = -1
+        self.coordinates = None
+
+    @property
+    def x(self):
+        if not self.coordinates:
+            raise ValueError("Node without Coordinates")
+        return self.coordinates[0]
+
+    @property
+    def y(self):
+        if not self.coordinates:
+            raise ValueError("Node without Coordinates")
+        return self.coordinates[1]
 
     def add_connection(self, node: set[Node]):
         self.connections.update(node)
@@ -88,18 +107,70 @@ class Grid:
         self.edges = {n for n in self.nodes if len(n.connections) == 3}
         self.corners = {n for n in self.nodes if len(n.connections) == 2}
 
-    def find_coordinates(self, coordinates: dict[int, tuple[int, int]]):
-        for i, coord in coordinates.items():
+        # Assign Coord
+        for i, coord in COORDINATES.items():
             self.nodes_dict[i].coordinates = coord
 
-        couples = {(1, 2), (2, 3), (1, 3)}
+    def find_coordinates(self, objective: int):
+        objective_node = self[objective]
+        origin, x_dir, _ = self.find_origin()
+        assert origin.coordinates
 
-        for c1, c2 in couples:
-            node_1 = self.nodes_dict[c1]
-            node_2 = self.nodes_dict[c2]
-            x_diff = abs(node_1.coordinates[0] - node_2.coordinates[0])
-            y_diff = abs(node_1.coordinates[1] - node_2.coordinates[1])
-            result = node_1.coordinates
+        x_dir.coordinates = (origin.x+1, origin.y)
+        return self.find_objective_node_x_dir(origin, x_dir, objective_node)
+
+    def find_objective_node_x_dir(self, prev_edge: Node, curr_edge: Node, objective: Node):
+        node = next(iter(n for n in curr_edge.connections if len(n.connections) == 4))
+        node.coordinates = (curr_edge.x, curr_edge.y+1)
+
+        prev_node = curr_edge
+        while len(node.connections) == 4 and node._id != objective._id:
+            new_node = node.next_node_perpendicular(prev_node)
+            new_node.coordinates = (prev_node.x, prev_node.y+1)
+            prev_node = node
+            node = new_node
+        if node._id == objective._id:
+            return node.coordinates
+
+        next_edge = curr_edge.next_edge(prev_edge)
+        next_edge.coordinates = (curr_edge.x+1, curr_edge.y)
+        return self.find_objective_node_x_dir(curr_edge, next_edge, objective)
+
+
+        # COORDINATES = {1: (47, 30), 2: (29, 59), 3: (56, 35)}
+        # min X -> 2
+        # min Y -> 1
+        # Origin -> Corner from which in one direction I find first 2 (X axis) and the other 1 (Y axis)
+
+    def find_origin(self):
+        for corner in self.corners:
+            dir1, dir2 = corner.connections
+
+            path_1 = [dir1]
+            dir1_res = self.find_known_coord(corner, dir1, path_1)
+            path_2 = [dir2]
+            dir2_res = self.find_known_coord(corner, dir2, path_2)
+            if dir1_res == 2 and dir2_res == 1:  # dir_1=X dir_2=Y
+                corner.coordinates = (COORDINATES[2][0]-len(path_1), COORDINATES[1][1]-len(path_2))
+                return corner, dir1, dir2
+            elif dir2_res == 2 and dir1_res == 1:  # dir_2=X dir_1=Y
+                corner.coordinates = (COORDINATES[2][0]-len(path_2), COORDINATES[1][1]-len(path_1))
+                return corner, dir2, dir1
+        raise ValueError("Could not find origin")
+
+    def find_known_coord(self, prev_edge: Node, curr_edge: Node, path: list[Node]):
+        node = next(iter(n for n in curr_edge.connections if len(n.connections) == 4))
+        prev_node = curr_edge
+        while len(node.connections) == 4 and not node.coordinates:
+            tmp = node
+            node = node.next_node_perpendicular(prev_node)
+            prev_node = tmp
+        if node.coordinates:
+            return node._id
+        next_edge = curr_edge.next_edge(prev_edge)
+        path.append(next_edge)
+        return self.find_known_coord(curr_edge, next_edge, path)
+        
 
     def find_center(self):
         candidate_corner = next(iter(self.corners))
@@ -158,4 +229,4 @@ class Grid:
         return self.nodes_dict[id]
 
 
-part1()
+part2()
