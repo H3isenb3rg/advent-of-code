@@ -2,8 +2,7 @@ from __future__ import annotations
 
 import pathlib
 
-from locations import LocationCatalog, parse_location_object, Location
-from collections import defaultdict
+from locations import LocationCatalog
 
 
 # https://adventofcode.com/2026/day/7
@@ -14,30 +13,24 @@ def get_input():
 
 def parse_catalog():
     raw_input_strings = get_input()
-    all_locations = {parse_location_object(string) for string in raw_input_strings}
+    catalog = LocationCatalog()
+    for raw_string in raw_input_strings:
+        catalog.add_new_raw_string(raw_string)
 
-    # Second pass to extract derivate locations
-    for l in set(all_locations):
-        for derived_location in l.get_derived_locations():
-            if derived_location not in all_locations:
-                all_locations.add(derived_location)
+    catalog.normalize_nodes()
 
-    # Check overlaps
-    overlaps = get_overlaps(all_locations)
-    # Rename overlapping
-
-    return LocationCatalog(all_locations)
+    return catalog
 
 
 def part1():
     catalog = parse_catalog()
-    shovel = catalog.get_coordinates("SHOVEL", set())
+    shovel = catalog._get_coordinates("SHOVEL", set())
     print(shovel)
 
 
 def part2():
     catalog = parse_catalog()
-    x = catalog.get_coordinates("X", set())
+    x = catalog._get_coordinates("X", set())
     print(x)
 
 
